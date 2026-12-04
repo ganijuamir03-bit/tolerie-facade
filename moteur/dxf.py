@@ -10,12 +10,17 @@ en millimètres, avec des couches séparées :
     PLIS      lignes de pliage (repère, NON découpé, trait tireté)
     COTATION  textes d'info (matière, matrice, cotes)
 
+Format imposé par Bysoft : DXF R12 (AC1009), unités mm, contours en
+POLYLINE 2D fermées (arcs par bulge). Une version de secours « _lignes »
+est écrite à côté, où chaque polyligne est éclatée en LINE + ARC.
+
 Repère : X = longueur de la pièce (sens d'extrusion), Y = largeur dépliée.
 Les lignes de pli sont parallèles à X, placées en Y au déplié, selon la
 convention « demi-déduction de chaque côté du pli » (exacte pour cotes ext.).
 """
 from __future__ import annotations
 import math
+import os
 from dataclasses import dataclass, field
 
 import ezdxf
@@ -76,18 +81,29 @@ def _ajouter_oblong(msp, ob: Oblong, layer: str):
     D = (C2[0] - r * vx, C2[1] - r * vy)
     E = (C1[0] - r * vx, C1[1] - r * vy)
     # polyligne fermée avec deux demi-cercles (bulge = 1)
-    msp.add_lwpolyline(
+    msp.add_polyline2d(
         [(A[0], A[1], 0), (B[0], B[1], 1.0), (D[0], D[1], 0), (E[0], E[1], 1.0)],
         format="xyb", close=True, dxfattribs={"layer": layer},
     )
+
+
+def _version_lignes(chemin_src: str, chemin_dst: str):
+    """Copie R12 où chaque POLYLINE est éclatée en LINE + ARC (secours Bysoft)."""
+    doc = ezdxf.readfile(chemin_src)
+    msp = doc.modelspace()
+    for pl in list(msp.query("POLYLINE")):
+        for e in pl.virtual_entities():
+            msp.add_entity(e)
+        msp.delete_entity(pl)
+    doc.saveas(chemin_dst)
 
 
 def generer_dxf(piece: PieceAPlat, table: TablePliage, chemin: str) -> dict:
     d = piece.calcul(table)
     L, W = d["L"], d["W"]
 
-    doc = ezdxf.new("R2010", setup=True)   # setup=True => linetypes standard
-    doc.units = ezdxf.units.MM
+    doc = ezdxf.new("R12", setup=True)     # R12 = AC1009, exigé par Bysoft
+    # R12 ne stocke pas $INSUNITS : coordonnées en mm, comme attendu par Bysoft
     doc.layers.add("CONTOUR", color=7)
     doc.layers.add("PERCAGE", color=1)
     doc.layers.add("PLIS", color=5, linetype="DASHED")
@@ -96,7 +112,7 @@ def generer_dxf(piece: PieceAPlat, table: TablePliage, chemin: str) -> dict:
 
     # contour
     pts = piece.contour or [(0, 0), (L, 0), (L, W), (0, W)]
-    msp.add_lwpolyline(pts, close=True, dxfattribs={"layer": "CONTOUR"})
+    msp.add_polyline2d(pts, close=True, dxfattribs={"layer": "CONTOUR"})
 
     # lignes de pli (parallèles à X)
     for y in d["plis_y"]:
@@ -109,7 +125,7 @@ def generer_dxf(piece: PieceAPlat, table: TablePliage, chemin: str) -> dict:
         elif isinstance(f, Oblong):
             _ajouter_oblong(msp, f, "PERCAGE")
         elif isinstance(f, DecoupeRect):
-            msp.add_lwpolyline(
+            msp.add_polyline2d(
                 [(f.x, f.y), (f.x + f.largeur, f.y),
                  (f.x + f.largeur, f.y + f.hauteur), (f.x, f.y + f.hauteur)],
                 close=True, dxfattribs={"layer": "PERCAGE"})
@@ -123,4 +139,7 @@ def generer_dxf(piece: PieceAPlat, table: TablePliage, chemin: str) -> dict:
 
     doc.saveas(chemin)
     d["chemin"] = chemin
+    racine, ext = os.path.splitext(chemin)
+    d["chemin_lignes"] = racine + "_lignes" + ext
+    _version_lignes(chemin, d["chemin_lignes"])
     return d

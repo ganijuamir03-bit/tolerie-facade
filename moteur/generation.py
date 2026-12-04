@@ -83,6 +83,7 @@ def generer(params: dict, table: TablePliage, dossier: str,
         dxf_path = os.path.join(dossier, base + ".dxf")
         res["infos_dxf"] = generer_dxf(piece, table, dxf_path)
         res["fichiers"]["dxf"] = dxf_path
+        res["fichiers"]["dxf_lignes"] = res["infos_dxf"]["chemin_lignes"]
         if faire_apercu:
             from .apercu import apercu_dxf
             png = os.path.join(dossier, base + "_dxf.png")

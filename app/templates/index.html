@@ -274,7 +274,8 @@ async function generer(){
   let warn=(r.avertissements||[]).map(w=>`<div class="msg warn">${w}</div>`).join('');
   gm.innerHTML=warn||'<div class="msg" style="background:#143021;border:1px solid var(--ok);color:#bff5d8">Fichiers générés ✔</div>';
   let dl='';
-  if(r.fichiers.dxf) dl+=`<a class="dl" href="${r.fichiers.dxf}">⬇ DXF</a>`;
+  if(r.fichiers.dxf) dl+=`<a class="dl" href="${r.fichiers.dxf}">⬇ DXF (R12)</a>`;
+  if(r.fichiers.dxf_lignes) dl+=`<a class="dl" href="${r.fichiers.dxf_lignes}">⬇ DXF secours (lignes)</a>`;
   if(r.fichiers.step)dl+=`<a class="dl" href="${r.fichiers.step}">⬇ STEP</a>`;
   if(r.infos_step)dl+=`<div class="meta" style="color:var(--mut);margin-top:8px">Masse estimée : ${r.infos_step.masse_estimee_kg??'?'} kg · encombrement ${r.infos_step.bbox_mm?.join(' × ')} mm</div>`;
   document.getElementById('downloads').innerHTML=dl;
