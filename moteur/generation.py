@@ -11,6 +11,7 @@ import re
 from .table_pliage import TablePliage
 from .profil import Profil, Pli, parser_faces
 from .dxf import PieceAPlat, Trou, Oblong, DecoupeRect, generer_dxf
+from .repartition import Rangee, repartir
 from .step3d import generer_step
 
 
@@ -45,7 +46,13 @@ def construire_profil(p: dict) -> Profil:
     )
 
 
-def construire_features(liste: list[dict]) -> list:
+def _f(v):
+    return None if v in (None, "") else float(v)
+
+
+def construire_features(liste: list[dict], longueur: float | None = None,
+                        infos: list | None = None) -> list:
+    """Features unitaires + rangées (réparties à la cote ext., voir repartition.py)."""
     out = []
     for f in liste or []:
         typ = (f.get("type") or "").lower()
@@ -57,6 +64,20 @@ def construire_features(liste: list[dict]) -> list:
         elif typ in ("decoupe", "decoupe_rect", "rect"):
             out.append(DecoupeRect(float(f["x"]), float(f["y"]),
                                    float(f["largeur"]), float(f["hauteur"])))
+        elif typ == "rangee":
+            r = Rangee(y=float(f["y"]), bord=float(f["bord"]), bord_fin=_f(f.get("bord_fin")),
+                       nombre=int(f["nombre"]) if f.get("nombre") not in (None, "") else None,
+                       pas=_f(f.get("pas")), forme=(f.get("forme") or "trou").lower(),
+                       diametre=_f(f.get("diametre")), longueur=_f(f.get("longueur")),
+                       largeur=_f(f.get("largeur")), angle=float(f.get("angle") or 0))
+            rep = repartir(r, longueur)
+            for x in rep["x"]:
+                if r.forme == "oblong":
+                    out.append(Oblong(x, r.y, r.longueur, r.largeur, r.angle))
+                else:
+                    out.append(Trou(x, r.y, r.diametre))
+            if infos is not None:
+                infos.append({"y": r.y, **rep})
     return out
 
 
@@ -64,11 +85,19 @@ def generer(params: dict, table: TablePliage, dossier: str,
             faire_apercu: bool = True) -> dict:
     os.makedirs(dossier, exist_ok=True)
     profil = construire_profil(params)
-    features = construire_features(params.get("features"))
+    rangees = []
+    features = construire_features(params.get("features"), profil.longueur, rangees)
     options = params.get("options") or {"dxf": True, "step": True}
     base = _slug(params.get("titre") or params.get("position") or "piece")
 
-    res = {"base": base, "fichiers": {}, "apercus": {}, "avertissements": []}
+    res = {"base": base, "fichiers": {}, "apercus": {}, "avertissements": [],
+           "rangees": rangees}
+    for rg in rangees:
+        if rg["ecart_cumule"]:
+            res["avertissements"].append(
+                f"Rangée Y={rg['y']} : {rg['nombre']} trous, pas réparti {rg['pas_exact']} "
+                f"au lieu de {rg['pas_nominal']} (écart cumulé {rg['ecart_cumule']:+} mm "
+                f"absorbé, pièce à la cote ext.)")
 
     # déplié (toujours calculé) — peut lever si table incomplète
     try:

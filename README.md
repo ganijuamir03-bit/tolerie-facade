@@ -11,6 +11,16 @@ Les **pertes au pli** sont calculées d'après la table maison
 (`aide_pour_dessinateur.xlsx`, feuille « tableau facteur K et déduction »),
 extraite en `data/table_pliage.json`.
 
+## Règles maison
+
+- **DXF** : toujours R12 (AC1009), unités mm, contours en polylignes fermées,
+  plus une version de secours `_lignes` (LINE + ARC seuls) — sinon Bysoft ne les ouvre pas.
+- **STEP** : rayon intérieur = épaisseur, rayon extérieur = 2 × épaisseur.
+- **Rangées de perçages** : les cotes des plans sont souvent arrondies, le total
+  « bord + n × pas + bord » ne joue pas toujours. La pièce est faite à la **cote
+  extérieure**, les distances au bord sont gardées et le **pas est toujours réparti**
+  exactement entre le premier et le dernier trou (écart signalé dans l'appli).
+
 ## Structure
 
 ```

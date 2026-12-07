@@ -107,11 +107,14 @@
         <button class="mini" onclick="addFeat('trou')">+ Trou</button>
         <button class="mini" onclick="addFeat('oblong')">+ Oblong</button>
         <button class="mini" onclick="addFeat('decoupe')">+ Découpe</button>
+        <button class="mini" onclick="addFeat('rangee')">+ Rangée de trous</button>
       </div>
       <table id="feats"><thead><tr>
         <th>Type</th><th>X</th><th>Y</th><th>Ø / L</th><th>larg.</th><th>angle</th><th></th>
       </tr></thead><tbody></tbody></table>
-      <small class="hint">X = le long de la pièce · Y = dans la largeur dépliée (mm).</small>
+      <small class="hint">X = le long de la pièce · Y = dans la largeur dépliée (mm).<br>
+      Rangée : X = distance au bord, Ø, nb de trous et/ou pas du plan. Le pas est
+      toujours recalculé pour que la pièce reste à la cote ext. (cotes du plan arrondies).</small>
     </div>
 
     <div class="card" style="margin-top:18px">
@@ -211,14 +214,15 @@ function addFeat(type){
   tr.dataset.type=type;
   const d = type==='trou'   ? ['','','Ø','','']
           : type==='oblong' ? ['','','L','larg','ang']
+          : type==='rangee' ? ['bord','','Ø','nb','pas']
           :                   ['','','larg','haut',''];
   tr.innerHTML =
     `<td>${type}</td>`+
-    `<td><input class="x" type="number"></td>`+
+    `<td><input class="x" type="number" placeholder="${d[0]}"></td>`+
     `<td><input class="y" type="number"></td>`+
     `<td><input class="a" type="number" placeholder="${d[2]}"></td>`+
     `<td><input class="b" type="number" placeholder="${d[3]}" ${type==='trou'?'disabled':''}></td>`+
-    `<td><input class="c" type="number" placeholder="${d[4]}" ${type==='oblong'?'':'disabled'}></td>`+
+    `<td><input class="c" type="number" placeholder="${d[4]}" ${(type==='oblong'||type==='rangee')?'':'disabled'}></td>`+
     `<td><button class="mini" onclick="this.closest('tr').remove()">✕</button></td>`;
   tb.appendChild(tr);
 }
@@ -228,9 +232,11 @@ function collectFeats(){
     const t=tr.dataset.type, g=s=>parseFloat(tr.querySelector(s).value);
     if(t==='trou')   out.push({type:'trou',x:g('.x'),y:g('.y'),diametre:g('.a')});
     if(t==='oblong') out.push({type:'oblong',x:g('.x'),y:g('.y'),longueur:g('.a'),largeur:g('.b'),angle:g('.c')||0});
+    if(t==='rangee') out.push({type:'rangee',bord:g('.x'),y:g('.y'),diametre:g('.a'),
+                      nombre:isNaN(g('.b'))?null:g('.b'),pas:isNaN(g('.c'))?null:g('.c')});
     if(t==='decoupe')out.push({type:'decoupe',x:g('.x'),y:g('.y'),largeur:g('.a'),hauteur:g('.b')});
   });
-  return out.filter(f=>!isNaN(f.x)&&!isNaN(f.y));
+  return out.filter(f=>f.type==='rangee'?(!isNaN(f.bord)&&!isNaN(f.y)):(!isNaN(f.x)&&!isNaN(f.y)));
 }
 
 // --- PDF ---

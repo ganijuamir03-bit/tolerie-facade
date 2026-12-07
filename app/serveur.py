@@ -132,6 +132,7 @@ def api_generer():
         "deplie": res.get("deplie"),
         "infos_step": res.get("infos_step"),
         "avertissements": res.get("avertissements", []),
+        "rangees": res.get("rangees", []),
         "fichiers": {k: url(v) for k, v in res["fichiers"].items()},
         "apercus": {k: url(v) for k, v in res["apercus"].items()},
     })
